@@ -24,13 +24,18 @@ export function ConfiguracionPage() {
   const { admin } = useAuth();
   const empresaId = admin?.empresa_id || "";
   const qrRef = useRef<HTMLDivElement>(null);
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const requestedTab = searchParams.get("seccion");
   const initialTab: SettingsTab = tabs.find((tab) => tab.id === requestedTab)?.id ?? "empresa";
   const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab);
   useEffect(() => {
-    setActiveTab(tabs.find((tab) => tab.id === requestedTab)?.id ?? "empresa");
+    const matched = tabs.find((tab) => tab.id === requestedTab)?.id;
+    if (matched) setActiveTab(matched);
   }, [requestedTab]);
+  const handleSelectTab = (tabId: SettingsTab) => {
+    setActiveTab(tabId);
+    setSearchParams({ seccion: tabId }, { replace: true });
+  };
   const [companyName, setCompanyName] = useState("");
   const [rubro, setRubro] = useState("gastronomia");
   const [contactEmail, setContactEmail] = useState("");
@@ -46,6 +51,8 @@ export function ConfiguracionPage() {
   const [geoLat, setGeoLat] = useState<number | null>(null);
   const [geoLng, setGeoLng] = useState<number | null>(null);
   const [geoRadio, setGeoRadio] = useState<number | null>(null);
+  const adminEmailRef = useRef(admin?.email || "");
+  adminEmailRef.current = admin?.email || "";
 
   const fichajeUrl = qrToken ? `${window.location.origin}/fichaje?empresa=${qrToken}` : "";
 
@@ -57,7 +64,7 @@ export function ConfiguracionPage() {
       if (empresa) {
         setCompanyName(empresa.nombre || "");
         setRubro(empresa.rubro || "gastronomia");
-        setContactEmail(empresa.email_contacto || admin?.email || "");
+        setContactEmail(empresa.email_contacto || adminEmailRef.current || "");
         setDefaultRate(String(empresa.valor_hora_default || 3000));
         setDefaultShift(String(empresa.jornada_default || 8));
         setPlan(empresa.plan || "base");
@@ -72,7 +79,7 @@ export function ConfiguracionPage() {
     } finally {
       setLoading(false);
     }
-  }, [empresaId, admin]);
+  }, [empresaId]);
 
   useEffect(() => { fetchConfig(); }, [fetchConfig]);
 
@@ -148,7 +155,7 @@ export function ConfiguracionPage() {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
             return (
-              <button key={tab.id} type="button" onClick={() => setActiveTab(tab.id)} aria-current={isActive ? "page" : undefined}
+              <button key={tab.id} type="button" onClick={() => handleSelectTab(tab.id)} aria-current={isActive ? "page" : undefined}
                 className={`group flex min-w-[172px] items-center gap-3 rounded-xl border px-3.5 py-3 text-left transition-all lg:min-w-0 ${isActive ? "border-orange-200 bg-orange-50 text-orange-700 shadow-sm" : "border-transparent bg-white text-[#1A1A1A]/65 hover:bg-orange-50 hover:text-[#1A1A1A]"}`}>
                 <span className={`flex h-9 w-9 items-center justify-center rounded-lg ${isActive ? "bg-orange-100" : "bg-gray-100 group-hover:bg-orange-100"}`}><Icon className={`h-4 w-4 ${isActive ? "text-orange-600" : "text-[#F97316]"}`} /></span>
                 <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{tab.label}</span><span className={`mt-0.5 block text-xs ${isActive ? "text-orange-600/70" : "text-[#1A1A1A]/40"}`}>{tab.description}</span></span>
@@ -169,7 +176,17 @@ export function ConfiguracionPage() {
             {activeTab === "tarifas" && <div className="space-y-6"><div className="grid grid-cols-1 gap-4 md:grid-cols-2"><div><label className="mb-1.5 block text-sm font-medium text-[#1A1A1A]/70">Valor hora por defecto</label><div className="relative"><span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#1A1A1A]/40">$</span><input type="number" value={defaultRate} onChange={(event) => setDefaultRate(event.target.value)} className={`${inputClass} pl-8 pr-14`} /><span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs text-[#1A1A1A]/35">/ hora</span></div></div><div><label className="mb-1.5 block text-sm font-medium text-[#1A1A1A]/70">Jornada por defecto</label><select value={defaultShift} onChange={(event) => setDefaultShift(event.target.value)} className={inputClass}><option value="4">4 horas</option><option value="6">6 horas</option><option value="8">8 horas</option><option value="10">10 horas</option></select></div></div><SaveButton active={saving === "tarifas"} saved={savedTab === "tarifas"} onClick={() => handleSave("tarifas")} /><div className="border-t border-gray-100 pt-6"><FeriadosSection empresaId={empresaId} /></div></div>}
 
             <div className={activeTab === "geovalla" ? "block" : "hidden"}>
-              <UbicacionSection empresaId={empresaId} initialLat={geoLat} initialLng={geoLng} initialRadio={geoRadio} />
+              <UbicacionSection
+                empresaId={empresaId}
+                initialLat={geoLat}
+                initialLng={geoLng}
+                initialRadio={geoRadio}
+                onLocationUpdated={(newLat, newLng, newRadio) => {
+                  setGeoLat(newLat);
+                  setGeoLng(newLng);
+                  setGeoRadio(newRadio);
+                }}
+              />
             </div>
 
             {activeTab === "qr" && <div className="space-y-6"><div className="grid grid-cols-1 items-center gap-7 md:grid-cols-[210px_minmax(0,1fr)]"><div ref={qrRef} className="mx-auto flex h-[198px] w-[198px] items-center justify-center rounded-2xl border border-gray-200 bg-white p-4 shadow-sm md:mx-0">{fichajeUrl ? <QRCodeSVG value={fichajeUrl} size={164} level="M" fgColor="#1A1A1A" bgColor="#FFFFFF" /> : <Loader2 className="h-5 w-5 animate-spin text-[#F97316]" />}</div><div className="space-y-4"><div><h3 className="text-base font-semibold text-[#1A1A1A]">Punto de fichaje del local</h3><p className="mt-1 text-sm leading-6 text-[#1A1A1A]/55">Imprimí este código y ubicálo en un punto visible. El equipo podrá registrar entrada y salida desde el celular.</p></div><div className="rounded-xl bg-gray-50 px-3.5 py-3"><p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#1A1A1A]/35">URL de fichaje</p><p className="break-all font-mono text-xs text-[#1A1A1A]/65">{fichajeUrl || "Generando…"}</p></div><button onClick={handleDownloadQR} disabled={!fichajeUrl} className="inline-flex items-center gap-2 rounded-lg bg-[#F97316] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#E86A0A] disabled:opacity-50"><Download className="h-4 w-4" />Descargar QR</button></div></div><div className="grid grid-cols-1 gap-3 border-t border-gray-100 pt-5 md:grid-cols-3"><InfoCard label="Plan actual" value={plan === "pro" ? "PRO" : plan === "premium" ? "PREMIUM" : "BASE"} /><InfoCard label="Empleados" value={`${employeeCount} activos`} /><InfoCard label="Administrador" value={admin?.email || "—"} /></div></div>}

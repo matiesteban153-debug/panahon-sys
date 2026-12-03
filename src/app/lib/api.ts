@@ -449,13 +449,18 @@ export async function updateEmpresa(
   const { qr_token: _qr, id: _id, ...safeUpdates } = updates as Record<string, unknown>;
 
   const client = await getClient();
-  const { error } = await client
+  const { data, error } = await client
     .from("empresas")
     .update(safeUpdates)
-    .eq("id", empresaId);
+    .eq("id", empresaId)
+    .select("id")
+    .maybeSingle();
   if (error) {
     console.error("Error updating empresa:", error);
     throw error;
+  }
+  if (!data) {
+    throw new Error("No se pudieron guardar los cambios en la base de datos.");
   }
 }
 

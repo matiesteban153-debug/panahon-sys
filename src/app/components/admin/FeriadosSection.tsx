@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { CalendarDays, Trash2, Loader2, Check, AlertCircle, PlusCircle } from "lucide-react";
-import { getFeriados, createFeriado, deleteFeriado, type Feriado } from "../../lib/api";
+import { getFeriados, getFeriadosByRango, createFeriado, deleteFeriado, type Feriado } from "../../lib/api";
 
 interface Props {
   empresaId: string;
@@ -45,13 +45,20 @@ export function FeriadosSection({ empresaId }: Props) {
   const [saveOk, setSaveOk] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
-  // ── Load list ─────────────────────────────────────────────────────────────
+  // ── Load list (both past & upcoming holidays) ─────────────────────────────
   const loadFeriados = useCallback(async () => {
     if (!empresaId) return;
     setLoadingList(true);
     try {
-      const data = await getFeriados(empresaId);
-      setFeriados(data);
+      const currentYear = new Date().getFullYear();
+      let data: Feriado[];
+      try {
+        data = await getFeriadosByRango(`${currentYear - 2}-01-01`, `${currentYear + 2}-12-31`);
+      } catch {
+        data = await getFeriados(empresaId);
+      }
+      const sorted = [...data].sort((a, b) => b.fecha.localeCompare(a.fecha));
+      setFeriados(sorted);
     } catch (err) {
       console.error("Error cargando feriados:", err);
     } finally {
@@ -70,10 +77,6 @@ export function FeriadosSection({ empresaId }: Props) {
 
     if (!fecha) {
       setFormError("Seleccioná una fecha.");
-      return;
-    }
-    if (fecha < todayLocal()) {
-      setFormError("La fecha debe ser hoy o posterior.");
       return;
     }
     if (!descripcion.trim()) {
@@ -115,7 +118,7 @@ export function FeriadosSection({ empresaId }: Props) {
           `Ya existe un feriado cargado para el ${formatFechaCorta(fecha)}. Eliminalo primero si querés modificarlo.`
         );
       } else {
-        setFormError("Error al guardar el feriado. Intentá de nuevo.");
+        setFormError(err?.message || "Error al guardar el feriado. Intentá de nuevo.");
       }
     } finally {
       setSaving(false);
@@ -137,6 +140,8 @@ export function FeriadosSection({ empresaId }: Props) {
     }
   };
 
+  const today = todayLocal();
+
   // ── Render ────────────────────────────────────────────────────────────────
   return (
     <section className="bg-white rounded-xl border border-gray-100 p-5 sm:p-6">
@@ -156,7 +161,7 @@ export function FeriadosSection({ empresaId }: Props) {
             className="text-[#1A1A1A]/45 leading-tight mt-0.5"
             style={{ fontSize: "0.75rem" }}
           >
-            Los feriados aplican un multiplicador al sueldo del día automáticamente.
+            Los feriados aplican un multiplicador al sueldo del día automáticamente (podés cargar fechas pasadas o próximas).
           </p>
         </div>
       </div>
@@ -175,7 +180,6 @@ export function FeriadosSection({ empresaId }: Props) {
             <input
               type="date"
               value={fecha}
-              min={todayLocal()}
               onChange={(e) => {
                 setFecha(e.target.value);
                 setFormError(null);
@@ -282,7 +286,7 @@ export function FeriadosSection({ empresaId }: Props) {
           className="text-[#1A1A1A]/50 mb-3"
           style={{ fontSize: "0.8125rem", fontWeight: 500 }}
         >
-          Feriados cargados (próximos)
+          Feriados y días especiales cargados
         </p>
 
         {loadingList ? (
@@ -294,7 +298,7 @@ export function FeriadosSection({ empresaId }: Props) {
           <div className="py-8 text-center">
             <CalendarDays className="w-8 h-8 text-[#1A1A1A]/15 mx-auto mb-2" strokeWidth={1.25} />
             <p className="text-[#1A1A1A]/35" style={{ fontSize: "0.875rem" }}>
-              No hay feriados cargados para los próximos días.
+              No hay feriados ni días especiales cargados.
             </p>
           </div>
         ) : (
@@ -332,12 +336,19 @@ export function FeriadosSection({ empresaId }: Props) {
                     {/* Fecha */}
                     <td className="py-3 pr-4">
                       <div>
-                        <span
-                          className="text-[#1A1A1A]"
-                          style={{ fontSize: "0.875rem", fontWeight: 500 }}
-                        >
-                          {formatFechaCorta(f.fecha)}
-                        </span>
+                        <div className="flex items-center gap-2">
+                          <span
+                            className="text-[#1A1A1A]"
+                            style={{ fontSize: "0.875rem", fontWeight: 500 }}
+                          >
+                            {formatFechaCorta(f.fecha)}
+                          </span>
+                          {f.fecha < today && (
+                            <span className="rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-medium text-[#1A1A1A]/50">
+                              Pasado
+                            </span>
+                          )}
+                        </div>
                         <span
                           className="block text-[#1A1A1A]/40"
                           style={{ fontSize: "0.6875rem" }}
