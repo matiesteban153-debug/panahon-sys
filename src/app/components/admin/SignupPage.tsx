@@ -36,9 +36,9 @@ export function SignupPage() {
       // Step 2: server POST /signup receives { userId, email, name, companyName }
       //         and creates empresa + perfiles_admin using service_role.
       // Both steps happen inside signUp() from auth-context.
-      const result = await signUp(email, password, {
-        nombre_completo: name,
-        empresa_nombre: companyName || `Empresa de ${name}`,
+      const result = await signUp(email.trim().toLowerCase(), password, {
+        nombre_completo: name.trim(),
+        empresa_nombre: companyName.trim() || `Empresa de ${name.trim()}`,
         rubro: "gastronomico",
         cantidad_empleados: "1",
         valor_hora_defecto: 3000,
@@ -135,6 +135,9 @@ export function SignupPage() {
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
               placeholder="tu@empresa.com"
               className="w-full px-3.5 py-2.5 rounded-lg border border-gray-200 text-[#1A1A1A] placeholder:text-[#1A1A1A]/25 focus:outline-none focus:ring-2 focus:ring-[#F97316]/30 focus:border-[#F97316] bg-white"
               style={{ fontSize: "0.9375rem" }}

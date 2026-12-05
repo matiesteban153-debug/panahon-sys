@@ -38,13 +38,14 @@ export function RegistroPage() {
       return false;
     }
     
-    if (!email.trim()) {
+    const cleanEmail = email.trim();
+    if (!cleanEmail) {
       setError("Completá tu email");
       return false;
     }
-    
+
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email)) {
+    if (!emailRegex.test(cleanEmail)) {
       setError("Ingresá un email válido");
       return false;
     }
@@ -106,28 +107,34 @@ export function RegistroPage() {
     setLoading(true);
     setError("");
     
+    const cleanEmail = email.trim().toLowerCase();
+
     try {
-      const result = await signUp(email, password, {
-        nombre_completo: nombreCompleto,
-        empresa_nombre: nombreEmpresa,
+      const result = await signUp(cleanEmail, password, {
+        nombre_completo: nombreCompleto.trim(),
+        empresa_nombre: nombreEmpresa.trim(),
         rubro,
         cantidad_empleados: cantidadEmpleados,
         valor_hora_defecto: parseFloat(valorHora),
       });
-      
+
       if (result.error) {
         // Mapear errores comunes
-        if (result.error.includes("already registered") || result.error.includes("already exists")) {
-          setError("Este email ya tiene una cuenta. ¿Querés iniciar sesión?");
+        if (
+          result.error.includes("already registered") ||
+          result.error.includes("already exists") ||
+          result.error.toLowerCase().includes("ya existe una cuenta")
+        ) {
+          setError("Este email ya tiene una cuenta registrada. Revisá tu correo para activarla o iniciá sesión.");
         } else {
           setError(result.error);
         }
         setLoading(false);
         return;
       }
-      
+
       // Éxito - redirigir a verificación
-      navigate("/verificacion-email", { state: { email } });
+      navigate("/verificacion-email", { state: { email: cleanEmail } });
     } catch (err: any) {
       console.error("Error en registro:", err);
       setError("No pudimos crear tu cuenta. Verificá tu conexión e intentá de nuevo.");
@@ -210,6 +217,9 @@ export function RegistroPage() {
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 placeholder="tu@empresa.com"
                 className="w-full px-4 py-3 rounded-lg border border-gray-200 text-[#1A1A1A] placeholder:text-[#1A1A1A]/30 focus:outline-none focus:ring-2 focus:ring-[#F97316]/30 focus:border-[#F97316] transition-all"
                 style={{ fontSize: "1rem" }}

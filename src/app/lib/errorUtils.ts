@@ -44,7 +44,7 @@ export function getFriendlyError(error: unknown, fallback = "No pudimos completa
   // Connectivity must take precedence over API wording: an unavailable server
   // is not the same as a missing user or an invalid form.
   if (
-    (typeof navigator !== "undefined" && !navigator.onLine) ||
+    (typeof navigator !== "undefined" && navigator.onLine === false) ||
     normalized.includes("failed to fetch") ||
     normalized.includes("networkerror") ||
     normalized.includes("network request failed") ||
@@ -62,6 +62,23 @@ export function getFriendlyError(error: unknown, fallback = "No pudimos completa
     return "El servicio no está disponible en este momento. Esperá unos minutos e intentá nuevamente.";
   }
 
+  if (
+    status === 429 ||
+    normalized.includes("for security purposes") ||
+    normalized.includes("over_email_send_rate_limit") ||
+    normalized.includes("over_request_rate_limit") ||
+    normalized.includes("rate limit")
+  ) {
+    const waitMatch = message.match(/after\s+(\d+)\s+seconds?/i);
+    if (waitMatch) {
+      return `Por seguridad, esperá ${waitMatch[1]} segundos antes de volver a intentar.`;
+    }
+    if (normalized.includes("email")) {
+      return "Se alcanzó el límite temporal de envío de emails. Esperá unos minutos e intentá nuevamente.";
+    }
+    return "Hiciste varios intentos seguidos. Esperá un minuto e intentá nuevamente.";
+  }
+
   // Auth/session errors from GoTrue, PostgREST and JWT validation.
   if (
     normalized.includes("invalid login credentials") ||
@@ -73,8 +90,35 @@ export function getFriendlyError(error: unknown, fallback = "No pudimos completa
       : "El email o la contraseña no son correctos.";
   }
   if (
-    normalized.includes("already registered") || normalized.includes("user already registered")) {
+    normalized.includes("already registered") ||
+    normalized.includes("already been registered") ||
+    normalized.includes("user already registered") ||
+    normalized.includes("email_exists") ||
+    normalized.includes("user_already_exists")
+  ) {
     return "Ya existe una cuenta registrada con ese email.";
+  }
+  if (
+    normalized.includes("weak_password") ||
+    normalized.includes("password should")
+  ) {
+    return "La contraseña no cumple con los requisitos mínimos. Usá al menos 8 caracteres combinando mayúsculas, minúsculas y números.";
+  }
+  if (
+    normalized.includes("email_address_invalid") ||
+    normalized.includes("unable to validate email") ||
+    normalized.includes("invalid email")
+  ) {
+    return "El email ingresado no es válido. Revisá que no tenga espacios ni errores de escritura.";
+  }
+  if (
+    normalized.includes("signup_disabled") ||
+    normalized.includes("signups not allowed")
+  ) {
+    return "El registro de nuevas cuentas está deshabilitado temporalmente.";
+  }
+  if (normalized.includes("datos de usuario no coinciden")) {
+    return "Ese email ya tiene un registro previo o los datos no coinciden. Probá iniciar sesión o revisá tu casilla de correo.";
   }
   if (
     normalized.includes("jwt") ||

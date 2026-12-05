@@ -65,7 +65,7 @@ export function LoginPage() {
     try {
       const result = await signIn(email, password);
       if (result.error) {
-        setError(getFriendlyError(result.error, "No pudimos iniciar sesión. Revisá tus datos e intentá nuevamente."));
+        setError(result.error);
         setLoading(false);
       }
       // On success, the useEffect watching `session` will redirect to /admin
@@ -124,6 +124,9 @@ export function LoginPage() {
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
               placeholder="tu@empresa.com"
               className="w-full px-3.5 py-2.5 rounded-lg border border-gray-200 dark:border-zinc-700 text-[#1A1A1A] dark:text-zinc-100 placeholder:text-[#1A1A1A]/25 dark:placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-[#F97316]/30 focus:border-[#F97316] transition-colors bg-white dark:bg-zinc-800"
               style={{ fontSize: "0.9375rem" }}

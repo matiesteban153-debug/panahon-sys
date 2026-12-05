@@ -292,10 +292,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return { error: "El inicio de sesión todavía no está listo. Recargá la página e intentá nuevamente." };
     }
 
+    const normalizedEmail = email.trim().toLowerCase();
+
     try {
-      console.log("[Auth] signIn: attempting for", email);
+      console.log("[Auth] signIn: attempting for", normalizedEmail);
       const { data, error } = await client.auth.signInWithPassword({
-        email,
+        email: normalizedEmail,
         password,
       });
 
@@ -343,13 +345,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const client = supabaseRef.current;
     if (!client) return { error: "Cliente no disponible. Recargá la página." };
 
+    const normalizedEmail = email.trim().toLowerCase();
+    const trimmedName = metadata.nombre_completo.trim();
+    const trimmedCompany = metadata.empresa_nombre.trim();
+
     try {
       // Step 1: Create auth user via public client — triggers confirmation email automatically.
-      console.log("[Auth] signUp: creating auth user for", email);
+      console.log("[Auth] signUp: creating auth user for", normalizedEmail);
       const { data: signUpData, error: signUpError } = await client.auth.signUp({
-        email,
+        email: normalizedEmail,
         password,
-        options: { data: { name: metadata.nombre_completo } },
+        options: { data: { name: trimmedName } },
       });
 
       if (signUpError) {
@@ -358,6 +364,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         trackEvent({
           evento: "admin_signup",
           resultado: "error",
+          error_codigo: String((signUpError as any)?.code ?? (signUpError as any)?.status ?? "") || null,
           error_mensaje: signUpError.message,
           metadata: { step: "auth_signup" },
         });
@@ -366,6 +373,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       const user = signUpData?.user;
       if (!user?.id) return { error: "No se pudo crear el usuario. Intentá de nuevo." };
+
+      // Supabase returns an empty identities array instead of an error when email
+      // confirmation is active and the email already exists in auth.users.
+      if (Array.isArray(user.identities) && user.identities.length === 0) {
+        return {
+          error: "Ya existe una cuenta registrada con ese email. Revisá tu casilla de correo para activarla o iniciá sesión.",
+        };
+      }
 
       console.log("[Auth] signUp: user created, id=", user.id, "— setting up empresa");
 
@@ -378,9 +393,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         },
         body: JSON.stringify({
           userId: user.id,
-          email,
-          name: metadata.nombre_completo,
-          companyName: metadata.empresa_nombre,
+          email: normalizedEmail,
+          name: trimmedName,
+          companyName: trimmedCompany,
           rubro: metadata.rubro,
           valorHoraDefault: metadata.valor_hora_defecto,
         }),
